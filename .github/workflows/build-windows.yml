@@ -1,0 +1,47 @@
+
+name: Build StreamX for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.7'
+          channel: stable
+          cache: true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Generate Windows project
+        run: |
+          flutter create --platforms=windows --org com.streamx --project-name streamx .
+          Remove-Item test/widget_test.dart -ErrorAction SilentlyContinue
+
+      - name: App icon
+        run: |
+          pip install pillow
+          python tool/make_windows_icon.py
+
+      - run: flutter pub get
+
+      - name: Build
+        run: flutter build windows --release
+
+      - name: Zip
+        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath StreamX-windows.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StreamX-windows
+          path: StreamX-windows.zip
